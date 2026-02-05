@@ -10,7 +10,7 @@ export function Header() {
           </div>
           <div>
             <h1 className="text-xl font-display font-bold text-white tracking-tight leading-none">
-              MediPlain
+              MediScript
               <span className="text-primary">.ai</span>
             </h1>
             <p className="text-xs text-gray-400 font-medium tracking-wide">

@@ -179,7 +179,7 @@ export default function Home() {
         />
         <div className="text-center pb-2">
           <p className="text-[10px] text-gray-600">
-            MediPlain AI can make mistakes. Consider checking important information.
+            MediScript AI can make mistakes. Consider checking important information.
           </p>
         </div>
       </div>

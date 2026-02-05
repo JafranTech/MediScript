@@ -17,10 +17,35 @@ export function ChatInput({ onSend, isLoading }: ChatInputProps) {
   const handleImageSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setImage(file);
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
+      handleFile(file);
     }
+  };
+
+  const handleFile = (file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    setImage(file);
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+  };
+
+  const onPaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData.items;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf("image") !== -1) {
+        const file = items[i].getAsFile();
+        if (file) handleFile(file);
+      }
+    }
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  };
+
+  const onDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
   };
 
   const clearImage = () => {
@@ -71,6 +96,9 @@ export function ChatInput({ onSend, isLoading }: ChatInputProps) {
 
       <form 
         onSubmit={handleSubmit}
+        onPaste={onPaste}
+        onDrop={onDrop}
+        onDragOver={onDragOver}
         className="relative flex items-center gap-2"
       >
         <input 
