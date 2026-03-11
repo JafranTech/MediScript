@@ -1,7 +1,8 @@
 import { useState, useRef, type ChangeEvent } from "react";
-import { Send, Image as ImageIcon, X, Loader2 } from "lucide-react";
+import { Send, Image as ImageIcon, X, Loader2, Mic, Square } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 interface ChatInputProps {
   onSend: (text: string, image?: File) => void;
@@ -12,7 +13,12 @@ export function ChatInput({ onSend, isLoading }: ChatInputProps) {
   const [text, setText] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const { toast } = useToast();
 
   const handleImageSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -46,6 +52,69 @@ export function ChatInput({ onSend, isLoading }: ChatInputProps) {
 
   const onDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorder.onstart = () => {
+        setIsRecording(true);
+      };
+
+      mediaRecorder.onstop = async () => {
+        setIsRecording(false);
+        setIsTranscribing(true);
+        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        
+        try {
+          const formData = new FormData();
+          formData.append("audio", audioBlob, "audio.webm");
+
+          const response = await fetch("/api/transcribe", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) throw new Error("Transcription failed");
+          const data = await response.json();
+          setText((prev) => (prev ? `${prev} ${data.text}` : data.text));
+        } catch (error) {
+          console.error("Transcription error:", error);
+          toast({
+            title: "Transcription Failed",
+            description: "Could not transcribe audio. Please try again.",
+            variant: "destructive",
+          });
+        } finally {
+          setIsTranscribing(false);
+        }
+
+        stream.getTracks().forEach((track) => track.stop());
+      };
+
+      mediaRecorder.start();
+    } catch (error) {
+      console.error("Microphone error:", error);
+      toast({
+        title: "Microphone Access Denied",
+        description: "Please allow microphone access to use voice input.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+    }
   };
 
   const clearImage = () => {
@@ -112,7 +181,7 @@ export function ChatInput({ onSend, isLoading }: ChatInputProps) {
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isLoading}
+          disabled={isLoading || isRecording || isTranscribing}
           className={cn(
             "p-3 rounded-full transition-all duration-200 border border-white/10",
             image 
@@ -121,6 +190,20 @@ export function ChatInput({ onSend, isLoading }: ChatInputProps) {
           )}
         >
           <ImageIcon className="w-5 h-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={isRecording ? stopRecording : startRecording}
+          disabled={isLoading || isTranscribing}
+          className={cn(
+            "p-3 rounded-full transition-all duration-200 border border-white/10",
+            isRecording
+              ? "bg-red-500/80 text-white shadow-lg shadow-red-500/25 animate-pulse"
+              : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white"
+          )}
+        >
+          {isRecording ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
         </button>
 
         <div className="flex-1 relative">

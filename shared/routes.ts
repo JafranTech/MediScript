@@ -29,6 +29,18 @@ export const api = {
       },
     },
   },
+  transcribe: {
+    process: {
+      method: 'POST' as const,
+      path: '/api/transcribe',
+      input: z.any(),
+      responses: {
+        200: z.object({ text: z.string() }),
+        400: errorSchemas.validation,
+        500: errorSchemas.internal,
+      },
+    },
+  },
 };
 
 export function buildUrl(path: string, params?: Record<string, string | number>): string {

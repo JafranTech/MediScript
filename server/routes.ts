@@ -6,6 +6,7 @@ import { api } from "@shared/routes";
 import { analysisResponseSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { z } from "zod";
+import { speechToText, ensureCompatibleFormat } from "./replit_integrations/audio/client";
 
 // Initialize OpenAI client
 const openai = new OpenAI({
@@ -74,6 +75,24 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
+  app.post(api.transcribe.process.path, upload.single("audio"), async (req, res) => {
+    try {
+      const file = req.file;
+
+      if (!file) {
+        return res.status(400).json({ message: "Please provide an audio file." });
+      }
+
+      const { buffer, format } = await ensureCompatibleFormat(file.buffer);
+      const transcript = await speechToText(buffer, format);
+
+      res.json({ text: transcript });
+    } catch (error) {
+      console.error("Transcription error:", error);
+      res.status(500).json({ message: "Failed to transcribe audio." });
+    }
+  });
+
   app.post(api.analyze.process.path, upload.single("image"), async (req, res) => {
     try {
       const text = req.body.text as string | undefined;
